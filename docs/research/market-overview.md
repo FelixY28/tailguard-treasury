@@ -155,3 +155,29 @@ _数据：CoinGecko Pro API，2026-12-13T07:31:01.206Z，共 442 次调用。Pow
 | 10 | RE | RE | $27M | $4M | 15.8% | 6,070 | $4,411 |
 
 _数据：CoinGecko Pro API，2026-12-13T07:56:46.211Z，本次 120 次调用。Powered by CoinGecko API (https://www.coingecko.com/en/api/)_
+
+## 7. 代币化股票在哪里交易（市值前 5 名，加上 NVIDIA 的各个版本）
+
+- **为什么查：** 同一只股票可以有多个发行方的代币版本，部署在多条链上。这里要看"部署在哪"和"实际在哪交易"是不是一回事，以及流动性分散到了什么程度。
+- **数据源：** `/coins/{id}/tickers`，返回每个交易场所（中心化交易所和 DEX）的成交量和买卖价差；`/onchain/networks/{net}/tokens/{addr}/pools`，返回每条链上 DEX 池子的成交量和深度。
+- **数据量：** 9 个代币，44 次调用（2026-12-13）。脚本：`scripts/research/stocks.js`。
+- **局限：** 只能看到二级市场。发行方的申购和赎回（一级市场）看不到。池子的 `reserve_in_usd` 可能失真，例如 NVDAB 在 BSC 上报出约 $5 亿的深度，远远超过它 $1.9 亿的市值，应该是个别池子定价异常，不能当作真实深度。
+
+| 代币 | 发行方 | 市值 | 24h 成交 | 成交主要在哪里 | 部署的链 → 实际有成交的链 |
+|---|---|---|---|---|---|
+| NVDAB | bStocks（Binance 关联） | $194M | $6.0M | Binance 66%、LBank 15% | 1 条（BSC）→ BSC |
+| NVDAX | xStocks（Backed） | $129M | $2.3M | Solana DEX 约 66%（Raydium、Meteora、Orca），其余是小型中心化交易所 | 10 条 → 基本只有 Solana（$2.06M），其他链接近 0 |
+| SPCXB | bStocks | $126M | $4.7M | Binance 47%，BSC DEX 约 25% | 1 → BSC |
+| CRCLB | bStocks | $117M | $4.5M | Binance 72%、LBank 18% | 1 → BSC |
+| CRCLX | xStocks | $103M | $0.9M | Raydium 38%，其余是小型交易所 | 4 → 只有 Solana |
+| RNVDA | Reality（Bitget） | $34M | $2.1M | Bitget 100% | 2 → 链上没有池子 |
+| NVDAON | Ondo | $33M | $0.5M | 分散在 MEXC 等小型交易所 | 5 → 以太坊有深度（$5.3M），但成交很少 |
+| NVDA（Robinhood） | Robinhood | $19M | $8.3M | Robinhood Chain 上的 DEX 100% | 1 → Robinhood Chain |
+| NVDAC | Coinbase | $14M | $24.3M | Base 上的 Aerodrome 一个 DEX 接近 100% | 1 → Base |
+
+**结论**
+1. 同一只英伟达股票至少有 8 个代币版本，它们**互不相通**：每个版本代表对不同发行方的债权，流动性被切成了很多块。
+2. **"部署在哪条链"不等于"在哪条链交易"**：xStocks 部署在 10 条链上，但链上成交几乎全部发生在 Solana。
+3. 成交量跟着**发行方的分销伙伴**走：bStocks 跟着 Binance，Robinhood 和 Coinbase 的版本各自在自己的链上，xStocks 在 Solana DEX 上。
+4. 换手率差别很大：NVDAC 市值 $14M，一天成交 $24M（约 175%），集中在一个 DEX 上，很可能有激励或套利机器人；NVDAB 的换手率约 3%。
+5. 对产品的含义：持有人能从哪里退出，取决于**他持有的是哪个版本、在哪条链上**。在一条没有池子的链上持有，就只能先跨链或者找发行方赎回。
