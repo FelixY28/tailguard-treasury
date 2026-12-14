@@ -1,0 +1,17 @@
+import { DEFAULT_POLICY, scan } from "@/lib/exit/scan";
+
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+export async function GET(req: Request) {
+  const q = new URL(req.url).searchParams;
+  const address = q.get("address")?.trim() ?? "";
+  // Optional policy override for testing: max exit cost in basis points, 1–500.
+  const bps = Number(q.get("maxCostBps"));
+  const policy = Number.isFinite(bps) && bps >= 1 && bps <= 500 ? { ...DEFAULT_POLICY, maxExitCostBps: bps } : DEFAULT_POLICY;
+  if (!BASE58.test(address)) return Response.json({ error: "Enter a valid Solana address." }, { status: 400 });
+  try {
+    return Response.json(await scan(address, policy));
+  } catch (e) {
+    return Response.json({ error: e instanceof Error ? e.message : "Scan failed" }, { status: 502 });
+  }
+}
