@@ -1,4 +1,5 @@
 import { ASSET_BY_MINT, type Asset } from "../assets";
+import { describePowers, parseMintAccount, type MintPowers } from "../exit/powers";
 import type { EvidenceLog } from "../evidence";
 
 const PROGRAMS = {
@@ -56,4 +57,18 @@ export async function getHoldings(address: string, log: EvidenceLog): Promise<Ho
     }
   }
   return [...totals.entries()].map(([mint, t]) => ({ asset: ASSET_BY_MINT.get(mint)!, ...t }));
+}
+
+// Reads the mint accounts of the given assets in one call: who can mint, freeze, move or pause.
+export async function getMintPowers(mints: string[], log: EvidenceLog) {
+  const result = await rpc("getMultipleAccounts", [mints, { encoding: "jsonParsed" }]);
+  const powers: Record<string, MintPowers | null> = {};
+  mints.forEach((m, i) => { powers[m] = result.value[i] ? parseMintAccount(result.value[i]) : null; });
+  const evidenceId = log.add({
+    source: "solana",
+    endpoint: "getMultipleAccounts (mint accounts)",
+    params: { mints: String(mints.length), slot: String(result.context.slot) },
+    summary: Object.fromEntries(mints.map((m) => [ASSET_BY_MINT.get(m)?.symbol ?? m.slice(0, 6), powers[m] ? describePowers(powers[m]!).filter((p) => p.level !== "info").length + " key powers" : "not found"])),
+  });
+  return { powers, evidenceId };
 }

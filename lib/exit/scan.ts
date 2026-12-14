@@ -1,6 +1,8 @@
 import { USDC_MINT, type IssuerRoute } from "../assets";
 import { EvidenceLog, type Evidence } from "../evidence";
-import { getHoldings } from "../data/solana";
+import { getHoldings, getMintPowers } from "../data/solana";
+import { compareToBaseline, describePowers, type BaselineCheck, type MintPowers, type Power } from "./powers";
+import baseline from "../../fixtures/mint-powers-baseline.json";
 import { getPrices, getTokenFlags, type TokenFlags } from "../data/coingecko";
 import { quoteToUsdc } from "../data/jupiter";
 import { dexCapacity } from "./capacity";
@@ -19,6 +21,7 @@ export type AssetRow = {
   issuer: IssuerRoute;
   lending: { status: "not_checked" };
   flags: TokenFlags | null;
+  powers: { list: Power[]; check: BaselineCheck; evidenceId: string } | null;
   holdingEvidence: string;
   priceEvidence: string;
 };
@@ -39,6 +42,11 @@ export async function scan(address: string, policy: Policy = DEFAULT_POLICY): Pr
   const { prices, evidenceId: priceEv } = holdings.length
     ? await getPrices(holdings.map((h) => h.asset.mint), log)
     : { prices: {} as Record<string, number | null>, evidenceId: "" };
+
+  const { powers: mintPowers, evidenceId: powersEv } = holdings.length
+    ? await getMintPowers(holdings.map((h) => h.asset.mint), log)
+    : { powers: {} as Record<string, MintPowers | null>, evidenceId: "" };
+  const baseMints = baseline.mints as Record<string, MintPowers>;
 
   const rows: AssetRow[] = [];
   let ignoredSmall = 0;
@@ -62,9 +70,11 @@ export async function scan(address: string, policy: Policy = DEFAULT_POLICY): Pr
         : { status: "ok", fullImpactBps: cap.fullImpactBps, exitableAmount: cap.exitableAmount, exitableUsd: cap.exitableAmount * (price ?? 0), evidence: ev };
     }
     const flags = await getTokenFlags(h.asset.mint, h.asset.symbol, log).catch(() => null);
+    const mp = mintPowers[h.asset.mint];
+    const powers = mp ? { list: describePowers(mp), check: compareToBaseline(mp, baseMints[h.asset.mint], baseline.recordedAt), evidenceId: powersEv } : null;
     rows.push({
       symbol: h.asset.symbol, name: h.asset.name, location: "wallet", amount: h.amount, priceUsd: price, valueUsd,
-      dex, issuer: h.asset.issuer, lending: { status: "not_checked" }, flags,
+      dex, issuer: h.asset.issuer, lending: { status: "not_checked" }, flags, powers,
       holdingEvidence: h.evidenceId, priceEvidence: priceEv,
     });
   }

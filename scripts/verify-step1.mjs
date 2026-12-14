@@ -28,7 +28,7 @@ check(Math.abs(scan.totals.valueUsd - scan.totals.exitableNowUsd - scan.totals.n
 
 // 2. Every number on a row points to evidence that exists.
 for (const r of scan.rows) {
-  const refs = [r.holdingEvidence, r.priceEvidence, ...r.dex.evidence, r.flags?.evidenceId].filter(Boolean);
+  const refs = [r.holdingEvidence, r.priceEvidence, ...r.dex.evidence, r.flags?.evidenceId, r.powers?.evidenceId].filter(Boolean);
   check(refs.every((id) => ids.has(id)), `${r.symbol}: all ${refs.length} evidence IDs exist`);
 }
 
@@ -51,5 +51,23 @@ for (const r of scan.rows.filter((r) => r.dex.status === "ok" && r.dex.exitableA
   const bps = Number(q.priceImpactPct) * 10000;
   check(bps <= scan.policy.maxExitCostBps + 1, `${r.symbol}: exitable ${Math.round(r.dex.exitableAmount)} re-quotes at ${bps.toFixed(2)} bps (limit ${scan.policy.maxExitCostBps})`);
 }
+// 5. Issuer powers: re-read every mint account straight from Solana and compare with what the page shows.
+{
+  const { parseMintAccount, describePowers } = await import("../lib/exit/powers.ts");
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../lib/assets.ts", import.meta.url), "utf8");
+  const mintOf = Object.fromEntries([...src.matchAll(/symbol: "(\w+)",[^}]*?mint: (?:"(\w+)"|USDC_MINT)/g)].map((m) => [m[1], m[2] ?? "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"]));
+  const rows = scan.rows.filter((r) => r.powers);
+  const j = await (await fetch(process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getMultipleAccounts", params: [rows.map((r) => mintOf[r.symbol]), { encoding: "jsonParsed" }] }),
+  })).json();
+  rows.forEach((r, i) => {
+    const fresh = describePowers(parseMintAccount(j.result.value[i])).map((p) => p.label).join("|");
+    check(fresh === r.powers.list.map((p) => p.label).join("|"), `${r.symbol}: issuer powers match a fresh chain read`);
+  });
+}
+
 console.log(fails ? `\n${fails} check(s) failed` : "\nAll checks passed");
 process.exit(fails ? 1 : 0);
+

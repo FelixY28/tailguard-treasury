@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ScanResult } from "@/lib/exit/scan";
+import type { BaselineCheck } from "@/lib/exit/powers";
 
 const usd = (n: number) =>
   n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(0)}`;
@@ -68,7 +69,7 @@ export default function Home() {
                   <th className="p-3">Sell all in one trade</th>
                   <th className="p-3">Exitable within policy</th>
                   <th className="p-3">Issuer redemption</th>
-                  <th className="p-3">Issuer powers</th>
+                  <th className="p-3">What the issuer can do (on-chain)</th>
                 </tr>
               </thead>
               <tbody>
@@ -104,10 +105,21 @@ export default function Home() {
                       </div>
                     </td>
                     <td className="p-3">
-                      {r.flags ? (
+                      {r.powers ? (
                         <>
-                          mint: {r.flags.mintAuthority ?? "not reported"} · freeze: {r.flags.freezeAuthority ?? "not reported"}{" "}
-                          <span className="text-xs text-zinc-500">[{r.flags.evidenceId}]</span>
+                          <ChangeBadge check={r.powers.check} />
+                          <ul className="mt-1 flex flex-col gap-0.5">
+                            {r.powers.list.map((p) => (
+                              <li key={p.label} className={p.level === "high" ? "font-semibold text-red-700" : p.level === "medium" ? "" : "text-zinc-500"}>
+                                {p.label}
+                              </li>
+                            ))}
+                            {r.powers.list.length === 0 && <li className="text-zinc-500">No issuer controls found</li>}
+                          </ul>
+                          <div className="text-xs text-zinc-500 mt-1">
+                            Solana mint account [{r.powers.evidenceId}]
+                            {r.flags?.top10Pct != null && <> · top 10 holders own {r.flags.top10Pct.toFixed(0)}% [{r.flags.evidenceId}]</>}
+                          </div>
                         </>
                       ) : (
                         "Not available"
@@ -178,6 +190,19 @@ function Tile({ label, value, note, tone }: { label: string; value: string; note
       <div className="text-sm text-zinc-600 dark:text-zinc-400">{label}</div>
       <div className={`font-mono text-2xl font-semibold mt-1 ${color}`}>{value}</div>
       <div className="text-xs text-zinc-500 mt-1">{note}</div>
+    </div>
+  );
+}
+
+function ChangeBadge({ check }: { check: BaselineCheck }) {
+  const day = (iso: string) => iso.slice(0, 10);
+  if (check.status === "no_baseline") return <span className="text-xs text-zinc-500">No earlier record to compare</span>;
+  if (check.status === "unchanged")
+    return <span className="text-xs rounded bg-green-50 text-green-800 px-1.5 py-0.5">Unchanged since {day(check.since)}</span>;
+  return (
+    <div className="text-xs rounded bg-red-50 text-red-800 px-1.5 py-0.5">
+      <strong>Changed since {day(check.since)}:</strong>{" "}
+      {check.changes.map((c) => `${c.field} ${c.before.slice(0, 8)} → ${c.after.slice(0, 8)}`).join("; ")}
     </div>
   );
 }
