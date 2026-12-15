@@ -1,0 +1,199 @@
+{
+  "recordedAt": "2026-12-15T14:45:08.138Z",
+  "address": "9DrvZvyWh1HuAoZxvYWMvkf2XCzryCpGgHqrMjyDWpmo",
+  "note": "Real data recorded from live APIs. The scenario file lists every change applied on top.",
+  "assets": {
+    "USDC": {
+      "amount": 7835398.033070999,
+      "priceUsd": 1.0003248257649886,
+      "fullImpactBps": 0,
+      "holders": 9730599,
+      "top10Pct": 38.1618,
+      "pools": [
+        {
+          "name": "MONERO / USDC",
+          "dex": "raydium-clmm",
+          "reserveUsd": 872102905.4858,
+          "volume24hUsd": 2543177.39403171,
+          "priceUsd": 325.3642633696
+        },
+        {
+          "name": "MONERO / USDC",
+          "dex": "raydium-clmm",
+          "reserveUsd": 794078522.9415,
+          "volume24hUsd": 1968468.23853702,
+          "priceUsd": 297.2275326294
+        },
+        {
+          "name": "SOL / USDC",
+          "dex": "orca",
+          "reserveUsd": 13846433.9623,
+          "volume24hUsd": 72568142.1322741,
+          "priceUsd": 55.7060209466
+        }
+      ]
+    },
+    "PYUSD": {
+      "amount": 3264067.163221,
+      "priceUsd": 0.9994503909732213,
+      "fullImpactBps": 4.481047808930228,
+      "holders": 59315,
+      "top10Pct": 83.3747,
+      "pools": [
+        {
+          "name": "PYUSD / USDC",
+          "dex": "orca",
+          "reserveUsd": 15924680.3748,
+          "volume24hUsd": 5587830.87269317,
+          "priceUsd": 0.999450391
+        },
+        {
+          "name": "PYUSD / PRIME",
+          "dex": "orca",
+          "reserveUsd": 9617588.5475,
+          "volume24hUsd": 3345227.76130098,
+          "priceUsd": 1.001839506
+        },
+        {
+          "name": "USDe / PYUSD",
+          "dex": "orca",
+          "reserveUsd": 2171826.3941,
+          "volume24hUsd": 79513.3486885158,
+          "priceUsd": 0.9971534702
+        },
+        {
+          "name": "PYUSD / USDT",
+          "dex": "raydium-clmm",
+          "reserveUsd": 28917.9066,
+          "volume24hUsd": 51597.9515372089,
+          "priceUsd": 1.0032787635
+        },
+        {
+          "name": "PYUSD / SOL",
+          "dex": "orca",
+          "reserveUsd": 23478.9668,
+          "volume24hUsd": 7374.7376406086,
+          "priceUsd": 0.9990812644
+        }
+      ]
+    },
+    "USDT": {
+      "amount": 1394779.571698,
+      "priceUsd": 1.0020542199581752,
+      "fullImpactBps": 2.319795787512406,
+      "holders": 2972966,
+      "top10Pct": 61.3797,
+      "pools": [
+        {
+          "name": "ANTFUN / USDT",
+          "dex": "meteora",
+          "reserveUsd": 7308000.3975,
+          "volume24hUsd": 189161.19004611,
+          "priceUsd": 0.004684195575
+        },
+        {
+          "name": "USDT / USDC",
+          "dex": "jup-lend-amm",
+          "reserveUsd": 3057101.5978,
+          "volume24hUsd": 532500.233740253,
+          "priceUsd": 1.0011250714
+        },
+        {
+          "name": "USDT / USDC",
+          "dex": "pancakeswap-v3-solana",
+          "reserveUsd": 2213306.6005,
+          "volume24hUsd": 5476450.75302446,
+          "priceUsd": 1.00205422
+        },
+        {
+          "name": "USDC / USDT 0.01%",
+          "dex": "raydium-clmm",
+          "reserveUsd": 1700909.5067,
+          "volume24hUsd": 1744277.0822294,
+          "priceUsd": 0.9986372419
+        },
+        {
+          "name": "RAY / USDT",
+          "dex": "raydium",
+          "reserveUsd": 1240994.5307,
+          "volume24hUsd": 107908.647749367,
+          "priceUsd": 1.064574549
+        }
+      ]
+    },
+    "USDG": {
+      "amount": 976769.050221,
+      "priceUsd": 0.999510938284694,
+      "fullImpactBps": 0.9362679462378746,
+      "holders": 31428,
+      "top10Pct": 63.815,
+      "pools": [
+        {
+          "name": "USDG / USDC",
+          "dex": "orca",
+          "reserveUsd": 18505453.7944,
+          "volume24hUsd": 6357347.29792308,
+          "priceUsd": 0.9995109383
+        },
+        {
+          "name": "USDG / USX",
+          "dex": "orca",
+          "reserveUsd": 2999308.3344,
+          "volume24hUsd": 118054.848924325,
+          "priceUsd": 0.9994006675
+        },
+        {
+          "name": "USDG / SOL",
+          "dex": "orca",
+          "reserveUsd": 2989879.4061,
+          "volume24hUsd": 2010382.88664183,
+          "priceUsd": 0.9981716514
+        },
+        {
+          "name": "USDG / ONYC",
+          "dex": "raydium-clmm",
+          "reserveUsd": 2243273.7167,
+          "volume24hUsd": 1241274.32974874,
+          "priceUsd": 0.9995319537
+        },
+        {
+          "name": "USDG / USDe",
+          "dex": "orca",
+          "reserveUsd": 1362372.7726,
+          "volume24hUsd": 70427.5703479217,
+          "priceUsd": 1.0005667759
+        }
+      ]
+    },
+    "USDS": {
+      "amount": 150188.251915,
+      "priceUsd": 0.9999698738893146,
+      "fullImpactBps": 3.300709556508838,
+      "holders": 11693,
+      "top10Pct": 60.8882,
+      "pools": [
+        {
+          "name": "USDS / USDC",
+          "dex": "raydium-clmm",
+          "reserveUsd": 624938.637,
+          "volume24hUsd": 86682.9640175128,
+          "priceUsd": 0.9999698739
+        },
+        {
+          "name": "USDS / USDC",
+          "dex": "orca",
+          "reserveUsd": 26456.9331,
+          "volume24hUsd": 27371.7276275077,
+          "priceUsd": 0.9984729005
+        },
+        {
+          "name": "USDS / USDC",
+          "dex": "saros-dlmm",
+          "reserveUsd": 16807.9425,
+          "volume24hUsd": 1207.2253360708,
+          "priceUsd": 1.0020167544
+        }
+      ]
+    }
+  }
+}

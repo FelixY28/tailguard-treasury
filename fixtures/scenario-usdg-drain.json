@@ -1,0 +1,12 @@
+{
+  "id": "usdg-drain",
+  "title": "Hypothetical stress test: USDG liquidity drain",
+  "disclaimer": "Simulated scenario. Not a real event and not a prediction about Paxos, USDG or PYUSD. Built on a real wallet snapshot with the changes listed below.",
+  "changes": [
+    { "asset": "USDG", "field": "price", "to": 0.9812, "text": "USDG price falls from the recorded $0.9995 to $0.9812" },
+    { "asset": "USDG", "field": "fullImpactBps", "to": 412, "text": "Selling all USDG in one trade costs 4.12% instead of the recorded 0.01%" },
+    { "asset": "USDG", "field": "pool", "pool": "USDG / USDC", "reserveUsd": 1104000, "volume24hUsd": 9800000, "text": "The main USDG / USDC pool drops from $18.5M to $1.10M as holders sell" },
+    { "asset": "PYUSD", "field": "price", "to": 0.9968, "text": "PYUSD (same issuer) slips from $0.9995 to $0.9968" },
+    { "asset": "PYUSD", "field": "fullImpactBps", "to": 38, "text": "Selling all PYUSD in one trade costs 0.38% instead of 0.04%" }
+  ]
+}

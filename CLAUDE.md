@@ -32,8 +32,8 @@ Tailguard Treasury 是一个 AI agent，监控 Solana 金库里"长尾链上现�
 
 ## 技术栈
 - Next.js（App Router）+ TypeScript + Tailwind，部署到 Vercel
-- Claude：`@anthropic-ai/sdk`，模型 `claude-opus-5-5`，`thinking: {type: "adaptive"}`，显式设 `output_config.effort`（默认 `medium`，简报生成用 `high`）。不用强制 `tool_choice`（会 400），用 `auto`，工具设 `strict: true`。开启服务端 fallbacks（`server-side-fallback-2026-07-01` + `fallbacks: "default"`），并处理 `stop_reason: "refusal"`。
-- Agent 循环：Messages API 手写循环，在服务端运行。原因是调仓需要人工审批，手写循环最容易插入审批点。
+- 模型（2026-12-14 AV 决定改用 DeepSeek）：`lib/agent/llm.ts` 走 OpenAI 兼容的 chat completions 接口，默认 `deepseek-flash`，用 `LLM_BASE_URL` / `LLM_MODEL` 可切换。key 是 `DEEPSEEK_API_KEY`，只在服务端用。
+- Agent 循环：`lib/agent/patrol.ts` 手写工具循环，在服务端运行，最多 10 轮；`submit_brief` 结束，之后过验证器（`lib/agent/validator.ts`）。
 - Solana：`@solana/web3.js`（或 `@solana/kit`）加 Wallet Adapter（Phantom）。同时读 Token Program 和 Token-2022 的账户，因为 PYUSD 等资产用的是 Token-2022。
 - 测试：Vitest 测打分引擎（纯函数，必须 100% 确定性）。
 

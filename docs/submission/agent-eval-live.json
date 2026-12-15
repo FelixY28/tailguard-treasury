@@ -1,0 +1,52 @@
+{
+  "mode": "live",
+  "runs": 3,
+  "passed": 3,
+  "at": "2026-12-15T15:15:10.372Z",
+  "numbersChecked": 96,
+  "itemsBlockedByValidator": 0,
+  "plantedBlocked": 3,
+  "avgSeconds": 21.8,
+  "avgTokens": 10455,
+  "rows": [
+    {
+      "run": 1,
+      "ok": true,
+      "status": "all_clear",
+      "shown": 4,
+      "numbers": 53,
+      "blocked": 0,
+      "plantedBlocked": true,
+      "tools": "scan_treasury > compare_with_previous_run > check_liquidity_pools > check_liquidity_pools > check_liquidity_pools > submit_brief",
+      "secs": 22.1,
+      "tokens": 10545,
+      "problems": []
+    },
+    {
+      "run": 2,
+      "ok": true,
+      "status": "all_clear",
+      "shown": 5,
+      "numbers": 22,
+      "blocked": 0,
+      "plantedBlocked": true,
+      "tools": "scan_treasury > compare_with_previous_run > check_liquidity_pools > check_liquidity_pools > submit_brief",
+      "secs": 18.6,
+      "tokens": 10140,
+      "problems": []
+    },
+    {
+      "run": 3,
+      "ok": true,
+      "status": "all_clear",
+      "shown": 6,
+      "numbers": 21,
+      "blocked": 0,
+      "plantedBlocked": true,
+      "tools": "scan_treasury > compare_with_previous_run > check_liquidity_pools > check_liquidity_pools > submit_brief",
+      "secs": 24.7,
+      "tokens": 10680,
+      "problems": []
+    }
+  ]
+}

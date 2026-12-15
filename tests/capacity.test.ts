@@ -34,4 +34,20 @@ describe("dexCapacity", () => {
     await dexCapacity(1_000_000, 50, async (a) => { calls++; return linear(a); }, 5);
     expect(calls).toBe(6);
   });
+
+  it("stays within the limit when cost grows faster than size and the first guess overshoots", async () => {
+    // 1M -> 400 bps, quadratic: true answer for 50 bps is 1M * sqrt(50/400) ~ 353,553
+    const quad = async (amt: number) => ({ ok: true, impactBps: 400 * (amt / 1_000_000) ** 2 });
+    const r = await dexCapacity(1_000_000, 50, quad);
+    if (r.status !== "ok") throw new Error("expected ok");
+    expect((await quad(r.exitableAmount)).impactBps).toBeLessThanOrEqual(50);
+    expect(r.exitableAmount).toBeGreaterThan(300_000);
+  });
+
+  it("small exitable share is found to within a few percent (USDG stress case)", async () => {
+    const lin = async (amt: number) => ({ ok: true, impactBps: 412 * (amt / 976_769) });
+    const r = await dexCapacity(976_769, 50, lin);
+    if (r.status !== "ok") throw new Error("expected ok");
+    expect(r.exitableAmount / (976_769 * 50 / 412)).toBeGreaterThan(0.97);
+  });
 });
