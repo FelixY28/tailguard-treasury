@@ -56,6 +56,7 @@ export default function Dashboard({stress,before,offline=false}:{stress:Run,befo
       const response=await fetch("/api/patrol",{method:"POST",headers:{"content-type":"application/json"},
         body:JSON.stringify({mode,address:addr,previous:live?read(addr,null):null}),signal:AbortSignal.timeout(120000)});
       const data=await response.json();
+      if(response.status===429){setError(data.error);setAuto(false);return}
       if(!response.ok)throw new Error(data.error||"The scan did not finish.");
       if(data.mode!==mode||(live&&data.scan.address!==addr))throw new Error("The report did not match this wallet.");
       setResult(data);remember(data);
@@ -65,6 +66,7 @@ export default function Dashboard({stress,before,offline=false}:{stress:Run,befo
   },[address,live,offline]);
   useEffect(()=>{if(auto&&live){const t=setInterval(patrol,300000);return()=>clearInterval(t)}},[auto,live,patrol]);
   const time=run?.finishedAt.slice(0,16).replace("T"," ");
+  const replay=!!run&&!live&&!offline&&!baseline&&run.brief.source!=="agent"&&run.brief.headline.includes("no AI call");
   return <>
     <header className="top"><div className="wrap topin">
       <div className="brand"><svg width="31" height="35" viewBox="0 0 40 44" aria-hidden="true"><path fill="#143c39" d="M2 2h36v20q0 12-18 21Q2 34 2 22z"/><path fill="none" stroke="#d0f2dd" strokeWidth="4" d="M9 12h22M20 12v20M9 21h5M26 21h5"/></svg><b>Tailguard</b> Treasury</div>
@@ -87,9 +89,10 @@ export default function Dashboard({stress,before,offline=false}:{stress:Run,befo
       {!run&&!busy&&<section className="sheet welcome"><ShieldCheck/><h1>Can this wallet cover a USDC payment?</h1><p>Run a patrol on the sample address or paste a public Solana address. No wallet connection is needed to scan.</p><p>Only supported cash assets above the reporting cutoff are assessed. Never paste a private key.</p></section>}
       {run&&<>
         <div className="tools">
-          <span><Activity/>{run.brief.source==="agent"?"AI patrol · "+run.model:run.brief.headline.includes("no AI call")&&!live?"Rules replay":"Rules only · AI unavailable"}{live&&" · "+time+" UTC"}</span>
-          <div>{!live&&!offline&&!baseline&&<button disabled={busy} onClick={patrol}><RefreshCw className={busy?"spin":""}/>{busy?"Checking…":"Run AI patrol"}</button>}<button onClick={()=>download(run,target)}><FileDown/>Export report</button></div>
+          <span><Activity/>{run.brief.source==="agent"?"AI patrol · "+run.model:run.brief.headline.includes("no AI call")&&!live?"Rules replay":"Rules only · AI unavailable"}{(live||run.brief.source==="agent")&&" · "+time+" UTC"}</span>
+          <div>{!live&&!offline&&!baseline&&<button disabled={busy} className={replay?"solid":undefined} onClick={patrol}><RefreshCw className={busy?"spin":""}/>{busy?"Checking…":"Run AI patrol"}</button>}<button onClick={()=>download(run,target)}><FileDown/>Export report</button></div>
         </div>
+        {replay&&!busy&&<p className="aihint">This view is rules only. Run the AI patrol to see the agent choose its checks.</p>}
         {proof?<Proof key={run.finishedAt} run={run} history={history} focus={focus}/>:<>
           <Statement key={run.finishedAt+String(baseline)} run={run} before={before} target={target} show={setSource} explore={explore}>
             <div className="target"><label htmlFor="due">Payment due today {live?"":"(example)"}</label><div><input id="due" inputMode="decimal" placeholder="Enter amount" maxLength={22} value={raw} onFocus={()=>{if(target)update(clean(raw))}} onChange={e=>update(e.target.value)} onBlur={()=>{if(target)update(fmt(target,6))}}/><b>USDC</b></div>

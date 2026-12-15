@@ -1,6 +1,9 @@
 import { DraftError, makeDraft } from "../../../../lib/data/swap";
+import { clientKey, draftLimiter, tooMany } from "../../../../lib/guard/limit";
 
 export async function POST(req: Request) {
+  const gate = draftLimiter.take(clientKey(req));
+  if (!gate.ok) return tooMany(gate.retryAfterSec, gate.reason);
   try {
     const input = await req.json().catch(() => null);
     return Response.json(await makeDraft(input), { headers: { "Cache-Control": "no-store" } });

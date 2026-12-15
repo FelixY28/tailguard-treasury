@@ -12,7 +12,8 @@ const mint = ASSETS.find(a => a.symbol === "USDT")!.mint;
 // Public fixture only, no private key, no signing or network.
 const owner = new PublicKey(Buffer.from("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a","hex"));
 const input = { owner: owner.toBase58(), address: owner.toBase58(), mode:"live", amount: "1", symbol: "USDT" };
-const req = (changes = {}) => new Request("https://example.test", { method: "POST", body: JSON.stringify({...input,...changes}) });
+let client = 0; // each call is a separate visitor, so the per-client draft limit does not mask the checks under test
+const req = (changes = {}) => new Request("https://example.test", { method: "POST", headers: { "x-forwarded-for": `10.0.0.${++client}` }, body: JSON.stringify({...input,...changes}) });
 const quote = { swapMode:"ExactIn", inputMint:mint, outputMint:USDC_MINT, inAmount:"1000000", outAmount:"999000", otherAmountThreshold:"994005",
   slippageBps:50, priceImpactPct:"0.001", routePlan:[{swapInfo:{label:"Demo"}}] };
 const account = (balance: number, state:string) => ({ account:{data:{parsed:{info:{mint,tokenAmount:{uiAmount:balance},state}}}} });
