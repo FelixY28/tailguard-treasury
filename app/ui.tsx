@@ -15,12 +15,18 @@ export const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
 
 const WalletMultiButton = dynamic(() => import("@solana/wallet-adapter-react-ui").then((m) => m.WalletMultiButton), { ssr: false });
 
+// Details live in a collapsed <details id="details">; open it before following an in-page link into it.
+export const openDetails = () => {
+  const d = document.getElementById("details") as HTMLDetailsElement | null;
+  if (d) d.open = true;
+};
+
 export function Ev({ ids }: { ids: string[] }) {
   if (!ids.length) return null;
   return (
-    <span className="ml-1 whitespace-nowrap text-xs">
+    <span className="ml-1 whitespace-nowrap align-super text-[10px] leading-none">
       {ids.map((id) => (
-        <a key={id} href={`#ev-${id}`} className="mr-0.5 rounded bg-zinc-100 dark:bg-zinc-800 px-1 font-mono text-zinc-700 dark:text-zinc-300 hover:bg-amber-200">
+        <a key={id} href={`#ev-${id}`} onClick={openDetails} title="Show the source of this number" className="mr-0.5 font-mono text-zinc-400 hover:text-violet-700 hover:underline">
           {id}
         </a>
       ))}
@@ -34,19 +40,21 @@ const STATUS = {
   act: { label: "ACT", cls: "bg-red-700 text-white" },
 } as const;
 
-export function BriefCard({ r }: { r: PatrolResult }) {
+export function BriefCard({ r, children }: { r: PatrolResult; children?: React.ReactNode }) {
   const [showBlocked, setShowBlocked] = useState(false);
   const b = r.brief;
   const s = STATUS[b.status];
+  const secs = (Date.parse(r.finishedAt) - Date.parse(r.startedAt)) / 1000;
   return (
     <section className="rounded-xl border-2 border-zinc-300 dark:border-zinc-700 p-5 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <span className={`rounded-md px-2.5 py-1 text-sm font-bold tracking-wide ${s.cls}`}>{s.label}</span>
         <h2 className="text-lg font-semibold flex-1 min-w-[260px]">{b.headline}</h2>
       </div>
+      {children}
       {b.findings.length > 0 && (
         <div>
-          <h3 className="text-xs font-semibold uppercase text-zinc-500 mb-1">What the agent found</h3>
+          <h3 className="text-xs font-semibold uppercase text-zinc-500 mb-1">Why</h3>
           <ul className="flex flex-col gap-1.5 list-disc pl-5">
             {b.findings.map((f, i) => (
               <li key={i}>{f.text}<Ev ids={f.evidence_ids} /></li>
@@ -54,19 +62,10 @@ export function BriefCard({ r }: { r: PatrolResult }) {
           </ul>
         </div>
       )}
-      {b.actions.length > 0 && (
-        <div>
-          <h3 className="text-xs font-semibold uppercase text-zinc-500 mb-1">Proposed actions (a person approves and signs)</h3>
-          <ol className="flex flex-col gap-1.5 list-decimal pl-5">
-            {b.actions.map((f, i) => (
-              <li key={i}>{f.text}<Ev ids={f.evidence_ids} /></li>
-            ))}
-          </ol>
-        </div>
-      )}
       <div className="text-xs text-zinc-500 flex flex-wrap gap-x-4 gap-y-1 border-t border-zinc-200 dark:border-zinc-800 pt-2">
         <span>
-          {b.source === "agent" ? `Written by the agent (${r.model}).` : "Agent did not finish; rule-based findings shown."} Every number was checked against the evidence it cites.
+          {b.source === "agent" ? `The agent made ${r.run.length} checks in ${secs.toFixed(0)} s and wrote this.` : "Agent did not finish; rule-based findings shown."} Every number was checked against its source.{" "}
+          <a href="#run-log" onClick={openDetails} className="underline hover:text-violet-700">See how</a>
         </span>
         {b.blocked.length > 0 ? (
           <button className="underline text-red-700" onClick={() => setShowBlocked((x) => !x)}>
@@ -92,8 +91,8 @@ export function BriefCard({ r }: { r: PatrolResult }) {
 export function RunLog({ r }: { r: PatrolResult }) {
   const secs = (Date.parse(r.finishedAt) - Date.parse(r.startedAt)) / 1000;
   return (
-    <section>
-      <h2 className="text-lg font-semibold mb-1">Agent run log</h2>
+    <section id="run-log" className="scroll-mt-6">
+      <h2 className="text-lg font-semibold mb-1">How the agent worked</h2>
       <p className="text-xs text-zinc-500 mb-2">
         The agent chose these tool calls itself. {r.run.length} steps · {secs.toFixed(1)} s · {r.tokens.prompt + r.tokens.completion} tokens · started {r.startedAt.slice(11, 19)} UTC
       </p>
@@ -135,31 +134,34 @@ function Tile({ label, value, note, tone, ev }: { label: string; value: string; 
   );
 }
 
-export function PlanTable({ r, onSign }: { r: PatrolResult; onSign: (symbol: string) => void }) {
-  if (!r.plan || r.plan.steps.length === 0) return null;
+// "What to do": the agent's proposed actions, then the code-computed step that is ready to sign.
+// If the agent wrote no actions (rules fallback), the code plan steps are listed instead.
+export function WhatToDo({ r, onSign }: { r: PatrolResult; onSign: (symbol: string) => void }) {
+  const steps = r.plan?.steps ?? [];
+  const actions = r.brief.actions;
+  if (actions.length === 0 && steps.length === 0) return null;
+  const signable = steps.filter((s) => s.signable);
   return (
-    <section>
-      <h2 className="text-lg font-semibold mb-1">Exit plan</h2>
-      <p className="text-xs text-zinc-500 mb-2">
-        Computed by code from the scan; the agent only explains it. Sell now: {usd(r.plan.sellNowUsd)}, estimated cost {usd(r.plan.costNowUsd)}.<Ev ids={[r.plan.evidenceId]} />
-      </p>
-      <ol className="flex flex-col gap-2">
-        {r.plan.steps.map((s, i) => (
-          <li key={i} className="flex flex-wrap items-center gap-3 rounded border border-zinc-200 dark:border-zinc-800 px-3 py-2">
-            <span className="font-mono text-xs text-zinc-500">{i + 1}</span>
-            <span className="flex-1 min-w-[260px]">
-              {s.text}
-              {s.estCostUsd != null && <span className="text-zinc-500"> Est. cost {usd(s.estCostUsd)}.</span>}
-              <Ev ids={s.evidence} />
-            </span>
-            {s.signable && (
-              <button onClick={() => onSign(s.symbol)} className="rounded-md bg-violet-700 px-3 py-1.5 text-sm font-semibold text-white">
-                Sign a test slice
-              </button>
-            )}
-          </li>
-        ))}
+    <section className="flex flex-col gap-2">
+      <h2 className="text-lg font-semibold">What to do</h2>
+      <p className="text-xs text-zinc-500">The agent proposes. The amounts come from code. You approve and sign.</p>
+      <ol className="flex flex-col gap-1.5 list-decimal pl-5">
+        {actions.length > 0
+          ? actions.map((a, i) => <li key={i}>{a.text}<Ev ids={a.evidence_ids} /></li>)
+          : steps.map((s, i) => <li key={i}>{s.text}<Ev ids={s.evidence} /></li>)}
       </ol>
+      {signable.map((s, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-3 rounded-lg border border-violet-300 dark:border-violet-800 bg-violet-50 dark:bg-violet-950 px-3 py-2">
+          <span className="flex-1 min-w-[260px] text-sm">
+            <strong>Ready to sign now:</strong> {s.text}
+            {s.estCostUsd != null && <span className="text-zinc-500"> Est. cost {usd(s.estCostUsd)}.</span>}
+            <Ev ids={s.evidence} />
+          </span>
+          <button onClick={() => onSign(s.symbol)} className="rounded-md bg-violet-700 px-3 py-1.5 text-sm font-semibold text-white">
+            Sign a test slice
+          </button>
+        </div>
+      ))}
     </section>
   );
 }

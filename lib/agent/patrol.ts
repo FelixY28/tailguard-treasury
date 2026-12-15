@@ -70,7 +70,9 @@ Rules for the brief:
 - status: "act" if any rule-based finding has severity act; "watch" if only watch; otherwise "all_clear".
 - Write money as $5.78M, $116.3K or $116,311 and costs as 0.42%; never write internal field names such as exitable_now_usd.
 - Plain English for a finance reader. No hype. Issuer controls such as "can move tokens from any wallet" are powers, not evidence of misuse; do not imply wrongdoing.
-- At most 4 findings and 3 actions. Actions are proposals; a human approves and signs any trade.`;
+- At most 3 findings and 3 actions. Each is one short sentence of no more than 30 words. The page already shows the treasury totals, so do not restate them in a finding.
+- A finding says what is wrong, how big, and why (for example, which pool shrank). Leave out detail a finance lead does not need to decide, such as unrelated pools.
+- Actions are proposals; a human approves and signs any trade.`;
 
 function compactScan(s: ScanResult, findings: Finding[]) {
   return {

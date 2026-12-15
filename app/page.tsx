@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { PatrolResult } from "@/lib/agent/patrol";
-import { AssetTable, BriefCard, EvidenceTable, PlanTable, RunLog, SignPanel, Tiles } from "./ui";
+import { AssetTable, BriefCard, EvidenceTable, RunLog, SignPanel, Tiles, WhatToDo } from "./ui";
 
 const SAMPLE = "9DrvZvyWh1HuAoZxvYWMvkf2XCzryCpGgHqrMjyDWpmo";
 const AUTO_MINUTES = 5;
@@ -61,10 +61,10 @@ export default function Home() {
   return (
     <main className="mx-auto w-full max-w-6xl px-6 py-8 flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="text-sm font-semibold text-violet-700">Tailguard Treasury · patrol agent</p>
-        <h1 className="text-3xl font-semibold">Could this treasury get its cash back today?</h1>
+        <p className="text-sm font-semibold text-violet-700">Tailguard Treasury</p>
+        <h1 className="text-3xl font-semibold">How much of your treasury cash can you turn into USDC today?</h1>
         <p className="text-zinc-600 dark:text-zinc-400 max-w-3xl">
-          An AI agent checks a Solana treasury&apos;s stablecoins and tokenized T-bills: how much can be sold for USDC within policy, what changed since the last run, and why. Code computes every number; the agent explains and proposes; a person signs.
+          An AI agent checks your Solana stablecoins and gives you one answer: all clear, watch, or act, with a plan you sign yourself.
         </p>
       </header>
 
@@ -84,7 +84,7 @@ export default function Home() {
               <input value={address} onChange={(e) => setAddress(e.target.value.trim())} className="h-11 w-[440px] max-w-full rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 font-mono text-sm" />
             </label>
           ) : (
-            <p className="text-sm max-w-xl">Replays a real wallet snapshot with a hypothetical USDG liquidity drain applied. Every changed number is listed and labelled.</p>
+            <p className="text-sm max-w-xl">A bad day, rehearsed: a real wallet snapshot with a made-up USDG liquidity drain applied.</p>
           )}
           <button disabled={loading} onClick={() => run(mode)} className="h-11 rounded-md bg-violet-700 px-5 text-sm font-semibold text-white disabled:opacity-60">
             {loading ? "Agent is patrolling…" : "Run patrol now"}
@@ -100,41 +100,44 @@ export default function Home() {
       </section>
 
       {sim && (
-        <section className="rounded-xl border-2 border-amber-400 bg-amber-50 dark:bg-amber-950 p-4 text-sm">
-          <p className="font-bold text-amber-900 dark:text-amber-200">SIMULATED DATA · {sim.title}</p>
-          <p className="mt-1">{sim.disclaimer} Base snapshot recorded {sim.baseRecordedAt.slice(0, 16).replace("T", " ")} UTC from live APIs.</p>
-          <ul className="mt-2 list-disc pl-5">
+        <details className="rounded-lg border-2 border-amber-400 bg-amber-50 dark:bg-amber-950 px-4 py-2 text-sm">
+          <summary className="cursor-pointer">
+            <strong className="text-amber-900 dark:text-amber-200">SIMULATED DATA</strong> · {sim.title} · {sim.changes.length} numbers changed (show)
+          </summary>
+          <p className="mt-2">{sim.disclaimer} Base snapshot recorded {sim.baseRecordedAt.slice(0, 16).replace("T", " ")} UTC from live APIs.</p>
+          <ul className="mt-2 mb-1 list-disc pl-5">
             {sim.changes.map((c, i) => <li key={i}>{c.text}</li>)}
           </ul>
-        </section>
+        </details>
       )}
 
       {result && (
         <>
-          <BriefCard r={result} />
-          <Tiles scan={result.scan} />
-          <RunLog r={result} />
-          <PlanTable r={result} onSign={(s) => { setSignSymbol(s); document.getElementById("sign")?.scrollIntoView({ behavior: "smooth" }); }} />
-        </>
-      )}
+          <BriefCard r={result}><Tiles scan={result.scan} /></BriefCard>
+          <WhatToDo r={result} onSign={(s) => { setSignSymbol(s); document.getElementById("sign")?.scrollIntoView({ behavior: "smooth" }); }} />
+          <SignPanel symbol={signSymbol} setSymbol={setSignSymbol} />
 
-      <SignPanel symbol={signSymbol} setSymbol={setSignSymbol} />
-
-      {result && (
-        <>
-          <AssetTable scan={result.scan} />
-          <EvidenceTable evidence={result.scan.evidence} />
+          <details id="details" className="group rounded-xl border border-zinc-200 dark:border-zinc-800">
+            <summary className="cursor-pointer px-4 py-3 font-semibold">
+              See details <span className="font-normal text-sm text-zinc-500">· how the agent worked, every asset and issuer control, all {result.scan.evidence.length} sources</span>
+            </summary>
+            <div className="flex flex-col gap-6 px-4 pb-4">
+              <RunLog r={result} />
+              <AssetTable scan={result.scan} />
+              <EvidenceTable evidence={result.scan.evidence} />
+            </div>
+          </details>
         </>
       )}
 
       {history.length > 0 && (
         <section>
-          <h2 className="text-lg font-semibold mb-2">Patrol history (this browser)</h2>
+          <h2 className="text-sm font-semibold mb-2 text-zinc-500">Earlier patrols (this browser)</h2>
           <ul className="text-sm flex flex-col gap-1">
             {history.map((h, i) => (
               <li key={i} className="flex flex-wrap gap-2">
                 <span className="font-mono text-xs text-zinc-500">{h.at.slice(0, 19).replace("T", " ")}</span>
-                <span className={`text-xs font-bold ${h.status === "act" ? "text-red-700" : h.status === "watch" ? "text-amber-700" : "text-green-700"}`}>{h.status.toUpperCase()}</span>
+                <span className={`text-xs font-bold ${h.status === "act" ? "text-red-700" : h.status === "watch" ? "text-amber-700" : "text-green-700"}`}>{h.status.replace("_", " ").toUpperCase()}</span>
                 {h.mode === "simulated" && <span className="text-xs rounded bg-amber-200 px-1 text-amber-900">SIMULATED</span>}
                 <span>{h.headline}</span>
               </li>

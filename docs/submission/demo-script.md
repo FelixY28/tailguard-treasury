@@ -41,8 +41,8 @@ Meaning: this is a real wallet with about $14M in stablecoins. The agent reads h
 
 ## 0:45–1:00 发行方权限 / Issuer controls
 
-**画面 / Screen:** 滚到 Assets 表，指向 PYUSD 行红字 "Can move or burn tokens from any wallet"。
-**Screen:** scroll to the Assets table and point to the red text "Can move or burn tokens from any wallet" on the PYUSD row.
+**画面 / Screen:** 点开页面下方的 "See details"，滚到 Assets 表，指向 PYUSD 行红字 "Can move or burn tokens from any wallet"。
+**Screen:** open "See details" near the bottom, scroll to the Assets table and point to the red text "Can move or burn tokens from any wallet" on the PYUSD row.
 
 > It also reads each token's mint account on-chain. Not all dollars are equal: PYUSD and USDG issuers can move tokens out of any wallet; USDC can freeze but not move. Tailguard records these powers and flags any change.
 
@@ -51,15 +51,15 @@ Meaning: it also reads token settings directly on-chain. The PYUSD and USDG issu
 
 ## 1:00–1:50 压力测试 / Stress test
 
-**画面 / Screen:** 滚回顶部，点 "Stress test (simulated)"，点 "Run patrol now"。指向黄色 SIMULATED 横幅，然后指向 ACT 和简报。
-**Screen:** scroll back up, click "Stress test (simulated)" and "Run patrol now". Point to the yellow SIMULATED banner, then to ACT and the brief.
+**画面 / Screen:** 滚回顶部，点 "Stress test (simulated)"，点 "Run patrol now"。指向黄色 SIMULATED 横幅（点开展示 5 处改动），然后指向 ACT、三个金额和 "Why"。
+**Screen:** scroll back up, click "Stress test (simulated)" and "Run patrol now". Point to the yellow SIMULATED banner (click it to show the 5 changes), then to ACT, the three amounts and "Why".
 
 > Now a stress test. This is clearly labelled as simulated: the same real snapshot, with a hypothetical USDG liquidity drain. Every changed number is listed here.
 >
 > The agent flags ACT. Selling all USDG would now cost over four percent, and only about twelve percent of it can exit within policy. It is also almost two percent off its peg.
 
-**画面 / Screen:** 滚到 "Agent run log"。
-**Screen:** scroll to "Agent run log".
+**画面 / Screen:** 点简报底部的 "See how"，页面展开并跳到 "How the agent worked"。
+**Screen:** click "See how" at the bottom of the brief; the details open at "How the agent worked".
 
 > The run log shows the agent deciding for itself: it scanned, compared with the last run, pulled CoinGecko pool data for USDG and PYUSD to find the cause, built an exit plan, and even tested a smaller sale before writing the brief.
 
@@ -68,18 +68,18 @@ Meaning: this is a clearly labelled simulated scenario: the same real snapshot p
 
 ## 1:50–2:15 每个数字都有来源 / Every number has a source
 
-**画面 / Screen:** 在简报里点一个证据标签（例如 E20），页面跳到证据表并高亮该行。然后指向 "Validator blocked 0 items"。
-**Screen:** click an evidence tag in the brief (e.g. E20); the page jumps to the evidence table and highlights that row. Then point to "Validator blocked 0 items".
+**画面 / Screen:** 滚回简报，点 "Why" 里数字旁的小灰标签（例如 E20），页面跳到证据表并高亮该行。然后指向 "Validator blocked 0 items"。
+**Screen:** scroll back to the brief and click a small grey tag next to a number under "Why" (e.g. E20); the page jumps to the evidence table and highlights that row. Then point to "Validator blocked 0 items".
 
-> Every number links to its evidence: the API call, inputs and time, or the code that computed it. Code does the math; the model only explains. Before you see anything, a validator checks every number against the evidence it cites. Across ten test runs it re-checked 348 numbers, and a fake number we planted was blocked every time.
+> Every number links to its evidence: the API call, inputs and time, or the code that computed it. Code does the math; the model only explains. Before you see anything, a validator checks every number against the evidence it cites. Across ten test runs it re-checked 203 numbers, and a fake number we planted was blocked every time.
 
-中文意思：每个数字都能点开看来源。计算由代码完成，模型只负责解释。展示前，验证器会核对每个数字。10 次测试一共核对了 348 个数字，故意塞进去的假数字每次都被拦下。
-Meaning: every number can be clicked to see its source. Code does the calculations; the model only explains. Before anything is shown, the validator checks every number. Across 10 test runs it checked 348 numbers, and the fake number we planted was blocked every time.
+中文意思：每个数字都能点开看来源。计算由代码完成，模型只负责解释。展示前，验证器会核对每个数字。10 次测试一共核对了 203 个数字，故意塞进去的假数字每次都被拦下。
+Meaning: every number can be clicked to see its source. Code does the calculations; the model only explains. Before anything is shown, the validator checks every number. Across 10 test runs it checked 203 numbers, and the fake number we planted was blocked every time.
 
 ## 2:15–2:45 人来签名 / A person signs
 
-**画面 / Screen:** 滚到 Exit plan，点 "Sign a test slice"。点 "Select Wallet" 连接 Phantom。选 USDT（或你钱包里有的币），金额填 1，点 "Draft swap"，再点 "Review and sign in wallet"，在 Phantom 里确认。出现 "Sent. Signature …" 后点链接，展示 Solscan。
-**Screen:** scroll to Exit plan and click "Sign a test slice". Click "Select Wallet" to connect Phantom. Choose USDT (or a token your wallet holds), enter 1, click "Draft swap", then "Review and sign in wallet", and confirm in Phantom. When "Sent. Signature …" appears, click the link to show Solscan.
+**画面 / Screen:** 滚到 "What to do"，点 "Sign a test slice"。点 "Select Wallet" 连接 Phantom。选 USDT（或你钱包里有的币），金额填 1，点 "Draft swap"，再点 "Review and sign in wallet"，在 Phantom 里确认。出现 "Sent. Signature …" 后点链接，展示 Solscan。
+**Screen:** scroll to "What to do" and click "Sign a test slice". Click "Select Wallet" to connect Phantom. Choose USDT (or a token your wallet holds), enter 1, click "Draft swap", then "Review and sign in wallet", and confirm in Phantom. When "Sent. Signature …" appears, click the link to show Solscan.
 
 > The exit plan is built by code: sell what fits the limit now, and hold or redeem the rest. The agent never moves money. It drafts a Jupiter swap, and a person reviews and signs it in their own wallet. Here is a one-dollar test slice, signed and confirmed on Solana mainnet.
 

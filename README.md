@@ -4,7 +4,7 @@
 
 Built for the CoinGecko API × Superteam "Long Tail" hackathon, **AI Agents** track.
 
-![Stress-test patrol: brief, tiles, agent run log](docs/submission/screenshots/1-brief.png)
+![Stress-test patrol: status, three amounts, why](docs/submission/screenshots/1-brief.png)
 
 ## The problem
 
@@ -61,14 +61,14 @@ Wherever CoinGecko data appears, the page shows "Powered by CoinGecko API" linki
 
 | Mode | Runs passed | Numbers shown and re-checked | Planted fake number blocked | Avg time |
 |---|---|---|---|---|
-| Stress test | 10/10 | 348 | 10/10 | 10.3 s |
-| Live wallet | 3/3 | 96 | 3/3 | 21.8 s |
+| Stress test | 10/10 | 203 | 10/10 | 11.8 s |
+| Live wallet | 3/3 | 21 | 3/3 | 17.5 s |
 
 During development the validator also caught two real bugs of ours: a tool showed the agent pools that the evidence log did not record, and an evidence row stored amounts as text. Both were fixed in the data layer, not by loosening the check.
 
 A run passes when every shown number re-validates against its cited evidence, every cited ID exists, the status matches the rules, and a fake number planted into a real brief item is blocked.
 
-| Agent run log, exit plan and signing | Evidence row opened from a brief |
+| What to do, and signing | Details: how the agent worked, assets and issuer controls |
 |---|---|
 | ![Run log and plan](docs/submission/screenshots/2-run-log-plan-sign.png) | ![Evidence](docs/submission/screenshots/3-evidence.png) |
 
