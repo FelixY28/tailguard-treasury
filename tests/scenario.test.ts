@@ -28,10 +28,10 @@ describe("stress test: USDG liquidity drain", async () => {
     expect(usdg.dex.exitableAmount / usdg.amount).toBeLessThanOrEqual(50 / 412);
   });
 
-  it("plan sells the exitable part now and holds the rest, with a signable first step", () => {
+  it("the modeled partial swap and remaining exposure cannot be signed", () => {
     const p = buildPlan(s, log);
     expect(p.steps.map((x) => `${x.symbol}:${x.kind}`)).toEqual(["USDG:dex_now", "USDG:dex_later"]);
-    expect(p.steps[0].signable).toBe(true);
+    expect(p.steps.every(step => !step.signable)).toBe(true);
     expect(p.costNowUsd).toBeGreaterThan(0);
   });
 

@@ -6,6 +6,7 @@ import { quoteToUsdc, type Quote } from "../data/jupiter";
 import { compareToBaseline, describePowers, type BaselineCheck, type MintPowers, type Power } from "./powers";
 import baseline from "../../fixtures/mint-powers-baseline.json";
 import { dexCapacity } from "./capacity";
+import { payment } from "./payment";
 
 export type Policy = {
   maxExitCostBps: number; // one trade may lose at most this much to price impact
@@ -42,12 +43,16 @@ export type AssetRow = {
   pegType: "usd" | "nav";
   location: "wallet";
   amount: number;
+  frozenAmount?: number;
+  paused?: boolean;
   priceUsd: number | null;
   priceSource: "coingecko" | "par" | "missing"; // par = USDC counted 1:1 because CoinGecko returned no price
   valueUsd: number;
   depegBps: number | null; // only for $1-pegged assets
   dex: {
-    status: "base" | "ok" | "no_route";
+    status: "base" | "ok" | "no_route" | "unavailable";
+    usdcOut: number | null; // USDC already spendable, or output from the exact accepted quote
+    incomplete?: boolean;
     fullImpactBps?: number;
     exitableAmount: number;
     exitableUsd: number;
@@ -103,44 +108,67 @@ export async function scan(address: string, policy: Policy = DEFAULT_POLICY, src
     const a = h.asset;
     // USDC is the exit currency, so without a market price it is counted 1:1. Any other asset without a
     // price is kept and flagged rather than silently dropped.
-    const cgPrice = prices[a.mint] ?? null;
+    const mark = prices[a.mint];
+    const cgPrice = mark != null && Number.isFinite(mark) && mark > 0 ? mark : null;
     const priceSource: AssetRow["priceSource"] = cgPrice != null ? "coingecko" : a.mint === USDC_MINT ? "par" : "missing";
     const price = cgPrice ?? (priceSource === "par" ? 1 : null);
     const valueUsd = h.amount * (price ?? 0);
-    if (price != null ? valueUsd < policy.minPositionUsd : h.amount < policy.minPositionUsd) { ignoredSmall++; continue; }
+    if (a.mint !== USDC_MINT && price != null && valueUsd < policy.minPositionUsd) { ignoredSmall++; continue; }
 
     let dex: AssetRow["dex"];
-    if (a.mint === USDC_MINT) {
-      dex = { status: "base", exitableAmount: h.amount, exitableUsd: valueUsd, evidence: [] };
+    const mp = mintPowers[a.mint];
+    const frozenAmount = h.frozenAmount ?? 0;
+    const spendable = Math.max(0, h.amount - frozenAmount);
+    if (mp?.paused || !spendable) {
+      dex = { status: "unavailable", exitableAmount: 0, exitableUsd: 0, usdcOut: null, evidence: [h.evidenceId, powersEv] };
+    } else if (a.mint === USDC_MINT) {
+      dex = { status: "base", exitableAmount: spendable, exitableUsd: spendable * price!, usdcOut: spendable, evidence: [] };
     } else {
       const ev: string[] = [];
-      const byAmount = new Map<number, string>();
-      const cap = await dexCapacity(h.amount, policy.maxExitCostBps, async (amt) => {
-        const q = await src.quote(a, amt, log);
+      const byAmount = new Map<number, { id: string; output: number }>();
+      const cap = await dexCapacity(spendable, policy.maxExitCostBps, async (amt) => {
+        let q: Awaited<ReturnType<Sources["quote"]>>;
+        try {
+          q = await src.quote(a, amt, log);
+        } catch {
+          const id = log.add({ source: "jupiter", endpoint: "quote unavailable", params: { asset: a.symbol }, summary: { error: "Request failed" } });
+          ev.push(id);
+          return { ok: false, unavailable: true };
+        }
         ev.push(q.evidenceId);
-        byAmount.set(amt, q.evidenceId);
-        return q.ok ? { ok: true, impactBps: q.impactBps } : { ok: false };
+        if (!q.ok) return { ok: false, unavailable: q.reason !== "no route" };
+        if (!Number.isFinite(q.outUsdc) || q.outUsdc <= 0 || !Number.isFinite(q.impactBps)) return { ok: false, unavailable: true };
+        byAmount.set(amt, { id: q.evidenceId, output: q.outUsdc });
+        return { ok: true, impactBps: q.impactBps };
       });
-      dex = cap.status === "no_route"
-        ? { status: "no_route", exitableAmount: 0, exitableUsd: 0, evidence: ev }
-        : { status: "ok", fullImpactBps: cap.fullImpactBps, exitableAmount: cap.exitableAmount, exitableUsd: cap.exitableAmount * (price ?? 0), exitableImpactBps: cap.exitableImpactBps, exitableEvidence: byAmount.get(cap.exitableAmount), evidence: ev };
+      const selected = byAmount.get(cap.exitableAmount);
+      dex = cap.status !== "ok"
+        ? { status: cap.status, exitableAmount: 0, exitableUsd: 0, usdcOut: null, evidence: ev }
+        : {
+          status: "ok", fullImpactBps: cap.fullImpactBps, exitableAmount: cap.exitableAmount,
+          exitableUsd: cap.exitableAmount * (price ?? 0), exitableImpactBps: cap.exitableImpactBps,
+          exitableEvidence: selected?.id, usdcOut: selected?.output ?? null, evidence: ev, incomplete: cap.incomplete,
+        };
     }
     const flags = await src.tokenFlags(a, log);
-    const mp = mintPowers[a.mint];
     const powers = mp ? { list: describePowers(mp), check: compareToBaseline(mp, baseMints[a.mint], baseline.recordedAt), evidenceId: powersEv } : null;
-    const depegBps = a.pegType === "usd" && price != null ? Math.abs(price - 1) * 10000 : null;
+    const depegBps = a.pegType === "usd" && priceSource === "coingecko" ? Number((Math.abs(price! - 1) * 10000).toFixed(8)) : null;
 
     const computedEvidence = log.add({
       source: "computed",
       endpoint: "exit capacity (code)",
-      params: { asset: a.symbol, inputs: [h.evidenceId, priceEv, ...dex.evidence].filter(Boolean).join(",") },
+      params: { asset: a.symbol, inputs: [h.evidenceId, priceEv, powersEv, ...dex.evidence].filter(Boolean).join(","), accepted_quote: dex.exitableEvidence ?? "none" },
       summary: {
+        usdc_out: dex.usdcOut,
+        frozen_amount: frozenAmount,
+        spendable_amount: mp?.paused ? 0 : spendable,
+        quote_status: dex.status,
         amount: Math.round(h.amount),
         price_usd: price != null ? Number(price.toFixed(4)) : null,
         price_source: priceSource === "par" ? "par: exit currency, counted 1:1 (no CoinGecko price)" : priceSource,
         value_usd: Math.round(valueUsd),
         sell_all_cost_pct: dex.fullImpactBps != null ? Number((dex.fullImpactBps / 100).toFixed(3)) : null,
-        sell_all_loss_usd: dex.fullImpactBps != null ? Math.round((valueUsd * dex.fullImpactBps) / 10000) : null,
+        sell_all_loss_usd: dex.fullImpactBps != null && price != null ? Math.round((spendable * price * dex.fullImpactBps) / 10000) : null,
         exitable_amount: Math.round(dex.exitableAmount),
         exitable_usd: Math.round(dex.exitableUsd),
         exitable_pct: valueUsd ? Number(((dex.exitableUsd / valueUsd) * 100).toFixed(1)) : 0,
@@ -152,7 +180,7 @@ export async function scan(address: string, policy: Policy = DEFAULT_POLICY, src
 
     rows.push({
       symbol: a.symbol, name: a.name, mint: a.mint, decimals: a.decimals, pegType: a.pegType, location: "wallet",
-      amount: h.amount, priceUsd: price, priceSource, valueUsd, depegBps, dex, issuer: a.issuer, lending: { status: "not_checked" },
+      amount: h.amount, frozenAmount, paused: mp?.paused, priceUsd: price, priceSource, valueUsd, depegBps, dex, issuer: a.issuer, lending: { status: "not_checked" },
       flags, powers, holdingEvidence: h.evidenceId, priceEvidence: priceEv, computedEvidence,
     });
   }
@@ -172,9 +200,16 @@ export async function scan(address: string, policy: Policy = DEFAULT_POLICY, src
       ...Object.fromEntries(rows.map((r) => [`${r.symbol}_share_pct`, valueUsd ? Number(((r.valueUsd / valueUsd) * 100).toFixed(1)) : 0])),
     },
   });
-  return {
+  const result: ScanResult = {
     address, mode: src.mode, scannedAt: new Date().toISOString(), policy, policyEvidence,
     totals: { valueUsd, exitableNowUsd, needsPlanUsd: valueUsd - exitableNowUsd, evidence: totalsEv },
     rows, ignoredSmall, evidence: log.items,
   };
+  const cash = payment(result, null);
+  Object.assign(log.get(totalsEv)!.summary, {
+    held_usdc: cash.held, quoted_usdc: cash.quoted, total_usdc: cash.total,
+    without_usdg_usdc: cash.withoutUSDG, remaining_mark_usd: cash.remainingUsd,
+    incomplete_assets: cash.unknown.join(", "),
+  });
+  return result;
 }

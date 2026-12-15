@@ -1,32 +1,11 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  title: "Tailguard Treasury",
-  description: "A patrol agent that checks how much of a Solana treasury's cash can exit today, with every number traced to its source.",
+  title: "Tailguard Treasury | Solana liquidity patrol",
+  description: "Check a USDC payment against your Solana treasury. Investigate the assets that could leave you short.",
+  icons: {icon:"/mark.svg"}
 };
-
-export default function RootLayout({ children }: LayoutProps<"/">) {
-  return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
-      </body>
-    </html>
-  );
+export default function RootLayout({children}:{children:React.ReactNode}){
+  return <html lang="en"><body><Providers>{children}</Providers></body></html>
 }

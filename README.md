@@ -1,129 +1,59 @@
 # Tailguard Treasury
 
-**A patrol agent that tells a Solana treasury how much of its dollar cash it could actually get back today, why that changed, and what to do. Every number is traced to its source.**
+Can a Solana treasury fund today's USDC payment without selling a stressed asset? Tailguard combines balances, market prices and per-position swap quotes, then shows the reasoning behind the estimate.
 
-Built for the CoinGecko API × Superteam "Long Tail" hackathon, **AI Agents** track.
+[Powered by CoinGecko API](https://www.coingecko.com/en/api/)
 
-![Stress-test patrol: status, three amounts, why](docs/submission/screenshots/1-brief.png)
+![Payment stress test](docs/submission/screenshots/coverage.png)
 
-## The problem
+## Try it in a minute
 
-Treasuries on Solana now hold many kinds of dollar cash: USDC and USDT, plus long-tail stablecoins (PYUSD, USDG, USDS, USDe) and tokenized T-bill funds (USDY, USYC, BUIDL). A balance is not the same as cash you can get back. The price can look fine while the pools behind it are thin, so a large sale loses money to price impact. Each issuer also holds different on-chain powers over holders' tokens.
+1. Download [demo/Tailguard.html](demo/Tailguard.html) and open it in Chrome or Edge. No keys, installation, wallet or network needed. The exported demo uses the same React statement and payment engine as the app with recorded inputs, modeled trades and no live controls.
+2. Select **Before**, with **13M** due. Switch to **Liquidity shock**. A projected surplus of 617,986 USDC becomes a gap of 261,752 USDC. The example payment is fictional.
+3. Select **12.5M**. The balance could cover the payment without selling USDG. Compare the remaining cushion with the full estimate.
+4. Inspect the full-size 4.12% impact and smaller qualifying size. **How we know** contains the corresponding sources, mint controls and earlier agent tool choices.
 
-A treasury manager needs one answer, kept up to date: **if we had to go to USDC today, how much could we get, at what cost, and what changes that?**
+![Risk and options](docs/submission/screenshots/options.png)
+![Source record](docs/submission/screenshots/source.png)
 
-## What it does
+## Run the full Next.js app
 
-1. **Exit capacity.** For each cash-like asset in a wallet, the code asks Jupiter what selling the whole position for USDC in one trade would cost. If that breaks the treasury's cost limit (default 0.50%), it searches for the largest amount that stays within the limit, using at most 6 quotes.
-2. **Issuer controls.** It reads each token's mint account on Solana, including Token-2022 extensions, and lists in plain words what the issuer can do: freeze, mint, pause, or move tokens out of any wallet (permanent delegate). It also flags any change since a recorded baseline.
-3. **Patrol agent.** An LLM agent (DeepSeek, via an OpenAI-compatible API) runs the patrol. It decides which tools to call: scan, compare with the last run, check CoinGecko pool data to find the cause, test a smaller sale, build an exit plan. It then writes a brief with a status: all clear, watch or act.
-4. **Validator.** Before anything reaches the user, every number in the brief must match a value in the evidence rows that item cites. Items that fail are blocked, and the blocked items are shown.
-5. **Exit plan and signing.** Code builds the plan: sell the part that fits the limit now, and hold or redeem the rest. The agent only drafts; a person reviews a Jupiter swap and signs it in their own wallet (Phantom or any Wallet Standard wallet).
-6. **Autonomous patrol.** It can re-run every 5 minutes while the page is open, keeping a history of runs.
+Tested using Node 24 and npm on Windows. From the directory containing package.json run:
 
-## Live wallet vs stress test
+~~~sh
+npm ci
+npm test
+npm run build
+npm start -- -p 3005
+~~~
 
-| Mode | Data | Why |
-|---|---|---|
-| **Live wallet** | Real-time Solana, CoinGecko and Jupiter calls for any address | What the product does every day. On calm days the right answer is often "all clear", and the agent says so. |
-| **Stress test (simulated)** | A real wallet snapshot recorded from live APIs on 2026-12-15, plus 5 listed changes (a hypothetical USDG liquidity drain) | Shows what the agent does when something breaks. It is labelled SIMULATED on the banner, on every evidence row and in the history. It is not a real event and not a prediction about any issuer. |
+Open http://localhost:3005/ . During development use npm run dev -- -p 3005. The production and development scripts use webpack for compatibility with the Windows build environment. Build artifacts, dependencies and secrets are intentionally excluded.
+
+Both simulations work without credentials. For a real model or wallet read, configure server-side variables from .env.example in .env.local or the hosting provider. Never place values in public client variables.
+
+- COINGECKO_API_KEY is required for live prices. Verify plan access and COINGECKO_BASE_URL.
+- DEEPSEEK_API_KEY enables the tool-calling agent. Check the available LLM_MODEL and LLM_BASE_URL on the account. Missing or invalid responses return a labeled rule-based report.
+- SOLANA_RPC_URL should point to a reliable mainnet endpoint. The default public RPC may throttle requests. JUPITER_BASE_URL must support the V1 quote/swap contract. Check authorization and JUPITER_API_KEY with the provider. A new or unsupported route can be rejected.
+- Live scans read public addresses. Aggregate balance and market facts can be processed by the model provider. Recent reports remain in browser storage. Clear site data on shared machines. Protect the API with deployment-level rate limits, concurrency and budget controls before public access.
 
 ## How CoinGecko API is used
 
-CoinGecko on-chain data (GeckoTerminal endpoints, Analyst plan) is the market-data backbone. Every response becomes a numbered evidence row.
-
-| Endpoint | Used for |
-|---|---|
-| `/onchain/simple/networks/solana/token_price/{addresses}` | Batch prices for every held asset, so the code can value positions and measure distance from the $1 peg |
-| `/onchain/networks/solana/tokens/{address}/info` | Holder count and top-10 holder concentration |
-| `/onchain/networks/solana/tokens/{address}/pools` | Pool reserves and 24h volume; the agent calls this to explain why exit cost moved. Junk pools (no volume, implausible reserves) are filtered out |
-
-Wherever CoinGecko data appears, the page shows "Powered by CoinGecko API" linking to https://www.coingecko.com/en/api/.
+On-chain token prices drive USD market marks, peg checks and the decision to exclude unpriced non-USDC assets from coverage. Token pool reserves and volume support follow-up investigation. Token info supplies concentration context when available. Endpoints under /onchain use network solana, including /simple/networks/solana/token_price/{mints}, /networks/solana/tokens/{mint}/pools and /networks/solana/tokens/{mint}/info. The stress test overlays five scenario changes on the 15 Dec 2026 14:45 UTC recording. Pool depth and modeled impact are separate assumptions. A single pool cannot explain a whole aggregator quote.
 
 ## How Solana is used
 
-- **Read holdings:** `getTokenAccountsByOwner` for both the Token and Token-2022 programs (PYUSD and USDG are Token-2022).
-- **Read issuer controls:** `getMultipleAccounts` on mint accounts, parsing mint and freeze authority plus Token-2022 extensions (permanent delegate, pausable, transfer hook, transfer fee, default frozen accounts).
-- **Quotes and swaps:** Jupiter Swap API v1 for quotes and for building swap transactions.
-- **Wallet and signing:** Wallet Adapter connects the user's wallet; the user signs the drafted swap and the server relays it with `sendTransaction`.
+The server reads SPL Token and Token-2022 accounts and checks mint permissions against a recorded baseline. Frozen quantities and known paused transfers are excluded. Supported wallet assets only, typically a $1,000 minimum for priced non-USDC assets. No lending, OTC or issuer proceeds. USDC missing its price is marked at par with a warning. Payment math uses token quantities and accepted USDC outputs. USD marks, modeled impact and slippage allowance are separate.
 
-## How the agent stays honest
+Only the live wallet view can request a fresh, small mainnet Jupiter draft for the connected address it scanned. This is separate from the hypothetical large sale. A 25-unit and 25-quoted-USDC ceiling applies with possible lower configuration. SOL fees are extra. There is no production multisig or guaranteed settlement. The wallet reviews and submits the transaction. Server relay is retired. This revision has not been signed against mainnet. Do not use for production treasury execution.
 
-| Rule | How it is enforced |
-|---|---|
-| Code computes numbers; the model explains | Exit capacity, peg distance, plan amounts and comparisons are computed by code and logged as `computed` evidence rows |
-| Every number has a source | Every API call and derived value gets an ID (E1, E2, …) with endpoint, inputs, time and key values. Keys are never logged |
-| No unsupported numbers reach the user | `lib/agent/validator.ts` checks every number in each brief item against the evidence it cites, at the precision shown. Sums or ratios the model invents are blocked |
-| Status cannot be talked down | Rule-based findings (`lib/exit/findings.ts`) set severity; the evaluation checks that the agent's status matches them |
-| A person signs | The agent drafts; signing happens in the user's wallet |
+## How the agent works
 
-**Evaluation** (`scripts/eval-agent.mjs`, results in `docs/submission/`):
+The mandatory scan computes policy status. With a configured model, additional tools compare a same-address snapshot, inspect pools, request a smaller quote or build alternatives. A rule supplement can fill an evidence gap. The patrol log identifies rule checks. An unsupported response falls back to a labeled rules result. Validation checks source IDs, displayed precision, units, token and some metric mismatches. It cannot certify arbitrary natural-language reasoning. The payment target is local to the browser. The optional five-minute live patrol only runs while the page is open.
 
-| Mode | Runs passed | Numbers shown and re-checked | Planted fake number blocked | Avg time |
-|---|---|---|---|---|
-| Stress test | 10/10 | 203 | 10/10 | 11.8 s |
-| Live wallet | 3/3 | 21 | 3/3 | 17.5 s |
+## Verification and recording
 
-During development the validator also caught two real bugs of ours: a tool showed the agent pools that the evidence log did not record, and an evidence row stored amounts as text. Both were fixed in the data layer, not by loosening the check.
-
-A run passes when every shown number re-validates against its cited evidence, every cited ID exists, the status matches the rules, and a fake number planted into a real brief item is blocked.
-
-| What to do, and signing | Details: how the agent worked, assets and issuer controls |
-|---|---|
-| ![Run log and plan](docs/submission/screenshots/2-run-log-plan-sign.png) | ![Evidence](docs/submission/screenshots/3-evidence.png) |
-
-## Architecture
-
-```
-Browser (Next.js page, wallet adapter)
-  └─ POST /api/patrol ──► Patrol agent loop (lib/agent/patrol.ts)
-                              ├─ LLM: DeepSeek (OpenAI-compatible, tool calling)
-                              ├─ tools ─► scan (lib/exit/scan.ts) ─► Solana RPC · CoinGecko · Jupiter
-                              │          compare, pools, quote, plan
-                              ├─ rules (lib/exit/findings.ts) and plan (lib/exit/plan.ts)
-                              └─ validator (lib/agent/validator.ts) ─► brief + evidence log
-  └─ POST /api/swap/draft ─► Jupiter swap transaction (capped test size)
-  └─ wallet signs ─► POST /api/swap/send ─► Solana sendTransaction
-```
-
-All API keys stay on the server. The browser never calls CoinGecko, the LLM or the RPC directly.
-
-## Run it locally
-
-```bash
-npm install
-cp .env.example .env.local   # add COINGECKO_API_KEY and DEEPSEEK_API_KEY
-npm run dev                  # http://localhost:3000
-npm test                     # 27 unit tests: capacity search, issuer powers, validator, stress-test rules
-node scripts/eval-agent.mjs simulated 10   # agent evaluation (dev server running)
-node scripts/verify-step1.mjs <address>    # re-checks a live scan against Jupiter and Solana directly
-```
-
-Node 24+ is needed for the scripts, which load TypeScript modules directly.
-
-## Deploy
-
-Import the repo in Vercel, set the variables from `.env.example`, and deploy. `/api/patrol` uses up to 120 s.
-
-## Limits (stated plainly)
-
-- Exit capacity covers **selling on a DEX in one trade**. Lending positions (e.g. Kamino) and issuer redemption timing are not modelled; issuer redemption terms are verified only for USDY, USYC and BUIDL.
-- Price impact is Jupiter's figure at quote time; depth can change within minutes. That is why it patrols.
-- "Unchanged since" for issuer controls counts from the baseline recorded on 2026-12-14.
-- Issuer powers are capabilities, not evidence of misuse.
-- The stress-test quote model assumes cost grows in proportion to trade size.
-- CoinGecko's batch price call sometimes returns no price for a token. Missing prices are retried once; USDC, the exit currency, is then counted 1:1 and labelled; any other asset without a price is kept, flagged and left out of the totals rather than guessed.
-- Patrol history is stored in the browser; auto-patrol runs only while the page is open.
-- For information only. Not investment advice.
-
-## Repo map
-
-| Path | What |
-|---|---|
-| `lib/agent/` | Patrol loop, LLM layer, validator, run comparison, stress-test scenario |
-| `lib/exit/` | Scan, capacity search, issuer powers, rules, exit plan |
-| `lib/data/` | Solana RPC, CoinGecko and Jupiter adapters |
-| `fixtures/` | Issuer-powers baseline, recorded wallet snapshot, stress-test change list |
-| `tests/` | Unit tests |
-| `scripts/` | Evaluation and verification scripts |
-| `docs/` | PRD, research, decisions, evaluation results, demo script |
+- npm test runs the deterministic suites. No real credentials or funds required.
+- node scripts/offline.mjs demo/Tailguard.html rebuilds the standalone file with Vite from the lockfile.
+- For browser checks install Playwright separately with a Chromium browser and point PLAYWRIGHT_MODULE to that package if needed. Run node scripts/browser-qa.cjs demo/Tailguard.html and node scripts/build-smoke.cjs after a production build. The latter routes compiled files and invokes the compiled handler in process without an HTTP server.
+- With a running, funded API account, node scripts/eval-agent.mjs simulated 10 http://localhost:3005 and node scripts/eval-agent.mjs live 3 http://localhost:3005 run new model evaluations. Back up old results first. Those commands replace the archived evaluation JSON. The two bundled records predate this revision and are historical examples only.
+- See docs/reviews/Tailguard-Review.md and docs/submission/demo-script.md for scenarios and limitations. Older design and research notes describe earlier plans. This README describes the current build.

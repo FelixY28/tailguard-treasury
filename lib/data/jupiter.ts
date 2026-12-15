@@ -3,32 +3,50 @@ import type { EvidenceLog } from "../evidence";
 
 export type Quote = { ok: true; impactBps: number; outUsdc: number } | { ok: false; reason: string };
 
-// Quote selling `amount` (ui units) of a token for USDC. One call = one evidence row.
-export async function quoteToUsdc(mint: string, symbol: string, decimals: number, amount: number, log: EvidenceLog): Promise<Quote & { evidenceId: string }> {
+export async function jupiter(path: string, body?: object) {
   const base = process.env.JUPITER_BASE_URL || "https://lite-api.jup.ag/swap/v1";
-  const raw = BigInt(Math.floor(amount * 10 ** decimals)).toString();
-  const url = `${base}/quote?inputMint=${mint}&outputMint=${USDC_MINT}&amount=${raw}&slippageBps=50`;
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { "content-type": "application/json" };
   if (process.env.JUPITER_API_KEY) headers["x-api-key"] = process.env.JUPITER_API_KEY;
-  let j: Record<string, unknown> = {};
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(url, { headers, cache: "no-store" });
-    if (res.status === 429) { await new Promise((r) => setTimeout(r, 1200 * (attempt + 1))); continue; }
-    j = await res.json();
-    break;
+  return fetch(base + path, {
+    method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined, headers,
+    cache: "no-store", signal: AbortSignal.timeout(8000), redirect: "error",
+  });
+}
+
+export async function freshQuote(mint: string, raw: string) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await jupiter(`/quote?inputMint=${mint}&outputMint=${USDC_MINT}&amount=${raw}&slippageBps=50`);
+    if (res.status === 429 && !attempt) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      continue;
+    }
+    const j = await res.json();
+    if ([400, 404].includes(res.status) && ["NO_ROUTES_FOUND","COULD_NOT_FIND_ANY_ROUTE","TOKEN_NOT_TRADABLE","COULD_NOT_FIND_ANY_ROUTE_FOR_THE_GIVEN_INPUT_AMOUNT"].includes(j.errorCode)) return null;
+    if (!res.ok || j.inputMint !== mint || j.outputMint !== USDC_MINT || j.inAmount !== raw ||
+        j.swapMode !== "ExactIn" || j.slippageBps !== 50 || !/^[1-9]\d{0,19}$/.test(j.outAmount) ||
+        typeof j.priceImpactPct !== "string" || !j.priceImpactPct.trim() || !Number.isFinite(Number(j.priceImpactPct))) {
+      throw new Error("Quote unavailable");
+    }
+    return j;
   }
+  throw new Error("Quote unavailable");
+}
+
+export async function quoteToUsdc(mint: string, symbol: string, decimals: number, amount: number, log: EvidenceLog): Promise<Quote & { evidenceId: string }> {
+  const raw = BigInt(Math.floor(amount * 10 ** decimals)).toString();
   let q: Quote;
-  if (typeof j.priceImpactPct === "string") {
-    // priceImpactPct is a fraction: 0.0053 = 0.53%
-    q = { ok: true, impactBps: Number(j.priceImpactPct) * 10000, outUsdc: Number(j.outAmount) / 1e6 };
-  } else {
-    q = { ok: false, reason: String(j.error ?? j.errorCode ?? "no route") };
+  try {
+    const j = await freshQuote(mint, raw);
+    q = j ? { ok: true, impactBps: Math.abs(Number(j.priceImpactPct)) * 10000, outUsdc: Number(j.outAmount) / 1e6 }
+      : { ok: false, reason: "no route" };
+  } catch {
+    q = { ok: false, reason: "unavailable" };
   }
   const evidenceId = log.add({
     source: "jupiter",
     endpoint: "/swap/v1/quote",
-    params: { sell: `${Math.round(amount).toLocaleString("en-US")} ${symbol}`, buy: "USDC" },
-    summary: q.ok ? { price_impact_pct: Number((q.impactBps / 100).toFixed(3)), out_usdc: Math.round(q.outUsdc) } : { error: q.reason },
+    params: { sell: `${Number(raw) / 10 ** decimals} ${symbol}`, raw, buy: "USDC" },
+    summary: q.ok ? { price_impact_pct: q.impactBps / 100, out_usdc: q.outUsdc } : { error: q.reason },
   });
   return { ...q, evidenceId };
 }

@@ -1,10 +1,11 @@
 // A compact record of one patrol run, kept by the browser and sent back next time so the agent
-// can say what changed. Without one, the comparison uses the real snapshot in fixtures/scenario-base.json.
+// can say what changed. The recorded wallet is only used in the simulated scenario.
 import type { EvidenceLog } from "../evidence";
 import type { ScanResult } from "../exit/scan";
 import base from "../../fixtures/scenario-base.json";
 
 export type Snapshot = {
+  address: string;
   at: string;
   mode: "live" | "simulated" | "recorded";
   assets: Record<string, { amount: number; priceUsd: number | null; fullImpactBps: number | null }>;
@@ -12,6 +13,7 @@ export type Snapshot = {
 
 export function toSnapshot(scan: ScanResult): Snapshot {
   return {
+    address: scan.address,
     at: scan.scannedAt,
     mode: scan.mode,
     assets: Object.fromEntries(scan.rows.map((r) => [r.symbol, { amount: r.amount, priceUsd: r.priceUsd, fullImpactBps: r.dex.fullImpactBps ?? null }])),
@@ -19,6 +21,7 @@ export function toSnapshot(scan: ScanResult): Snapshot {
 }
 
 export const RECORDED: Snapshot = {
+  address: base.address,
   at: base.recordedAt,
   mode: "recorded",
   assets: Object.fromEntries(Object.entries(base.assets).map(([s, a]) => [s, { amount: a.amount, priceUsd: a.priceUsd, fullImpactBps: a.fullImpactBps }])),
@@ -26,7 +29,11 @@ export const RECORDED: Snapshot = {
 
 export function isSnapshot(x: unknown): x is Snapshot {
   const s = x as Snapshot;
-  return !!s && typeof s.at === "string" && typeof s.assets === "object" && s.assets !== null;
+  const metric = (v: unknown) => v === null || (typeof v === "number" && Number.isFinite(v));
+  return !!s && typeof s.address === "string" && s.mode === "live"
+    && typeof s.at === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s.at) && Date.parse(s.at) <= Date.now()
+    && typeof s.assets === "object" && s.assets !== null && !Array.isArray(s.assets)
+    && Object.values(s.assets).every((r) => r && Number.isFinite(r.amount) && r.amount >= 0 && metric(r.priceUsd) && metric(r.fullImpactBps));
 }
 
 // Logs the comparison as one computed evidence row and returns plain lines for the agent.

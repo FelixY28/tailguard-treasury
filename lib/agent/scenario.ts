@@ -14,9 +14,14 @@ type BaseAsset = { amount: number; priceUsd: number; fullImpactBps: number; hold
 type Change = { asset: string; field: string; to?: number; pool?: string; reserveUsd?: number; volume24hUsd?: number; text: string };
 
 export const SCENARIO = { ...scenarioFile, baseRecordedAt: base.recordedAt, baseAddress: base.address };
+export const BASELINE = {
+  ...SCENARIO, id: "baseline", title: "Recorded baseline · modeled quotes", changes: [],
+  disclaimer: "Recorded wallet and prices with modeled quotes. This is a simulation, not live market data.",
+};
 
-function scenarioAssets(): Record<string, BaseAsset> {
+function scenarioAssets(baseline: boolean): Record<string, BaseAsset> {
   const out: Record<string, BaseAsset> = JSON.parse(JSON.stringify(base.assets));
+  if (baseline) return out;
   for (const c of scenarioFile.changes as Change[]) {
     const a = out[c.asset];
     if (!a) continue;
@@ -34,8 +39,8 @@ function scenarioAssets(): Record<string, BaseAsset> {
 const bySymbol = (s: string) => ASSETS.find((a) => a.symbol === s)!;
 const at = () => new Date().toISOString();
 
-export function simulatedSources(): Sources & { pools: (asset: Asset, log: EvidenceLog) => { pools: PoolInfo[]; evidenceId: string } } {
-  const assets = scenarioAssets();
+export function simulatedSources(baseline = false): Sources & { pools: (asset: Asset, log: EvidenceLog) => { pools: PoolInfo[]; evidenceId: string } } {
+  const assets = scenarioAssets(baseline);
   return {
     mode: "simulated",
     async holdings(address, log) {
@@ -69,12 +74,13 @@ export function simulatedSources(): Sources & { pools: (asset: Asset, log: Evide
       const a = assets[asset.symbol];
       // Simple model for the scenario: cost grows in proportion to trade size.
       const impactBps = a.amount ? a.fullImpactBps * (amount / a.amount) : 0;
-      const outUsdc = amount * a.priceUsd * (1 - impactBps / 10000);
+      // Convert dollar marks to token units using the recorded USDC price, never par.
+      const outUsdc = Math.floor(amount * a.priceUsd / assets.USDC.priceUsd * (1 - impactBps / 10000) * 1e6) / 1e6;
       const evidenceId = log.add({
         source: "jupiter",
         endpoint: "/swap/v1/quote (scenario model)",
-        params: { sell: `${Math.round(amount).toLocaleString("en-US")} ${asset.symbol}`, buy: "USDC" },
-        summary: { price_impact_pct: Number((impactBps / 100).toFixed(3)), out_usdc: Math.round(outUsdc) },
+        params: { sell: `${amount} ${asset.symbol}`, buy: "USDC" },
+        summary: { price_impact_pct: Number((impactBps / 100).toFixed(3)), out_usdc: outUsdc, token_price_usd: a.priceUsd, usdc_price_usd: assets.USDC.priceUsd },
       }, at());
       return { ok: true, impactBps, outUsdc, evidenceId };
     },
@@ -85,7 +91,15 @@ export function simulatedSources(): Sources & { pools: (asset: Asset, log: Evide
     },
     pools(asset, log) {
       const pools = assets[asset.symbol]?.pools ?? [];
-      return { pools, evidenceId: logPools(log, asset.symbol, pools, at()) };
+      const evidenceId = logPools(log, asset.symbol, pools, at());
+      const recorded = (base.assets as Record<string, BaseAsset>)[asset.symbol];
+      const row = log.get(evidenceId)!;
+      row.params.recorded = base.recordedAt;
+      pools.forEach((p, i) => {
+        const before = recorded?.pools.find((x) => x.name === p.name && x.dex === p.dex);
+        if (before) row.summary[`p${i + 1}_reserve_before_usd`] = Math.round(before.reserveUsd);
+      });
+      return { pools, evidenceId };
     },
   };
 }

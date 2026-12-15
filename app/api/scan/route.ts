@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   if (!BASE58.test(address)) return Response.json({ error: "Enter a valid Solana address." }, { status: 400 });
   try {
     return Response.json(await scan(address, policy));
-  } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Scan failed" }, { status: 502 });
+  } catch {
+    return Response.json({ error: "Live scan unavailable. Check the data providers and retry." }, { status: 502 });
   }
 }
