@@ -2,6 +2,8 @@
 
 Can a Solana treasury fund today's USDC payment without selling a stressed asset? Tailguard combines balances, market prices and per-position swap quotes, then shows the reasoning behind the estimate.
 
+**Live app:** https://tailguard-treasury.vercel.app (stress test and AI patrol in the browser; live wallet scans are rate-limited per visitor)
+
 [Powered by CoinGecko API](https://www.coingecko.com/en/api/)
 
 ![Payment stress test](docs/submission/screenshots/coverage.png)
