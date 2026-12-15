@@ -93,3 +93,12 @@
   .dialog h2 { font-size: 18px; }
   .dialog footer { gap: 4px 10px; }
 }
+/* Motion: checks chain in one after another, like hops in a trace. */
+.steps li { animation: chainIn .34s cubic-bezier(.22,.7,.2,1) both; animation-delay: calc(var(--n, 1) * 80ms); }
+.steps li > span { animation: confirm .5s both; animation-delay: calc(var(--n, 1) * 80ms + 120ms); }
+.steps li:not(:last-child)::after { transform-origin: top; animation: link .3s ease-out both; animation-delay: calc(var(--n, 1) * 80ms + 160ms); }
+@keyframes chainIn { from { opacity: 0; transform: translateX(-8px); } }
+@keyframes confirm { 0% { box-shadow: 0 0 0 0 #12695166; } 60% { box-shadow: 0 0 0 7px #12695100; } }
+@keyframes link { from { transform: scaleY(0); } }
+.dialog[open] { animation: dialogIn .18s ease-out; }
+@keyframes dialogIn { from { opacity: 0; transform: translateY(6px) scale(.985); } }

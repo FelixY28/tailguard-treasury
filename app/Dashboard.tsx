@@ -1,4 +1,5 @@
 "use client";
+import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity,ChevronDown,RefreshCw, ShieldCheck, Wallet, FlaskConical, ArrowUpRight, FileDown } from "lucide-react";
 import type { PatrolResult } from "@/lib/agent/patrol";
@@ -69,7 +70,7 @@ export default function Dashboard({stress,before,offline=false}:{stress:Run,befo
   const replay=!!run&&!live&&!offline&&!baseline&&run.brief.source!=="agent"&&run.brief.headline.includes("no AI call");
   return <>
     <header className="top"><div className="wrap topin">
-      <div className="brand"><svg width="31" height="35" viewBox="0 0 40 44" aria-hidden="true"><path fill="#143c39" d="M2 2h36v20q0 12-18 21Q2 34 2 22z"/><path fill="none" stroke="#d0f2dd" strokeWidth="4" d="M9 12h22M20 12v20M9 21h5M26 21h5"/></svg><b>Tailguard</b> Treasury</div>
+      <div className="brand"><svg width="31" height="35" viewBox="0 0 40 44" aria-hidden="true"><defs><clipPath id="shield"><path d="M2 2h36v20q0 12-18 21Q2 34 2 22z"/></clipPath></defs><path fill="#143c39" d="M2 2h36v20q0 12-18 21Q2 34 2 22z"/>{busy&&<g clipPath="url(#shield)"><rect className="sweep" x="0" y="0" width="40" height="7" fill="url(#beam)"/></g>}<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7fe0b4" stopOpacity="0"/><stop offset="1" stopColor="#7fe0b4" stopOpacity=".85"/></linearGradient><path fill="none" stroke="#d0f2dd" strokeWidth="4" d="M9 12h22M20 12v20M9 21h5M26 21h5"/></svg><b>Tailguard</b> Treasury</div>
       <nav><button aria-current={!proof?"page":undefined} onClick={()=>setProof(false)}>Today</button><button disabled={!run||busy} aria-current={proof?"page":undefined} onClick={()=>explore(null)}>How we know</button></nav>
       <div className="modes">{!offline?<><button disabled={busy} aria-pressed={!live} onClick={()=>switchMode(false)}><FlaskConical/>Stress test</button><button disabled={busy} aria-pressed={live} onClick={()=>switchMode(true)}><Wallet/>Live wallet</button></>:<span><FlaskConical/>Offline simulation</span>}</div>
     </div></header>
@@ -84,7 +85,8 @@ export default function Dashboard({stress,before,offline=false}:{stress:Run,befo
         <label className="timer"><input type="checkbox" disabled={!run||busy} checked={auto} onChange={e=>setAuto(e.target.checked)}/>Recheck every 5 min with this page open</label>
         <small>Read-only scan. Public balances and market data may be sent to the model. Recent reports stay in this browser.</small>
       </section>}
-      {busy&&<p role="status" className="notice"><Activity/> Checking balances, prices and routes. The report updates when checks finish.</p>}
+      {busy&&<div role="status" className="trace"><p><Activity/> Checking balances, prices and routes. The report updates when checks finish.</p>
+        <ol className="hops" aria-hidden="true">{["Wallet","Balances","Prices","Routes","Policy","Brief"].map((h,i)=><li key={h} style={{"--i":i} as React.CSSProperties}><i/>{h}</li>)}</ol></div>}
       {error&&<p role="alert" className="notice warn">{error} {!live&&"Showing the previous simulation."}</p>}
       {!run&&!busy&&<section className="sheet welcome"><ShieldCheck/><h1>Can this wallet cover a USDC payment?</h1><p>Run a patrol on the sample address or paste a public Solana address. No wallet connection is needed to scan.</p><p>Only supported cash assets above the reporting cutoff are assessed. Never paste a private key.</p></section>}
       {run&&<>

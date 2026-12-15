@@ -1,4 +1,5 @@
 "use client";
+import type React from "react";
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChevronDown, Search, X } from "lucide-react";
@@ -197,7 +198,7 @@ export function Proof({ run, history, focus }: { run: PatrolResult; history: Pat
         <p className={css.muted}>{run.brief.source === "agent" ?  "Rules run the first scan. " + run.model + " selects follow-up checks. " : "Rules generated this brief. "}
           {run.brief.blocked.length > 0 && run.brief.blocked.length + " unverified statements withheld."}</p>
         <ol className={css.steps}>
-          {run.run.map(step => <li key={step.n}>
+          {run.run.map(step => <li key={step.n} style={{ "--n": step.n } as React.CSSProperties}>
             <span>{step.n}</span>
             <div><strong>{tools[step.tool] ?? step.tool.replaceAll("_", " ")}</strong>
               <p>{step.note.replaceAll("_", " ")}{step.ms > 0 && " · " + step.ms + " ms"}</p>
